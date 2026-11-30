@@ -13,7 +13,11 @@ describe("Time zone indicator accepts only IANA zone names (WP-262 F12)", () => 
   });
 
   it("refuses names the time zone database does not know and keeps nothing", { timeout: 10000 }, async (t) => {
-    const invalid = ["Mars/Olympus", "Europe/Moscow ", "+03:00", "", "Europe/../Moscow", 3];
+    // Intl accepts the lower- and upper-case spellings, the Python readers do not.
+    const invalid = [
+      "Mars/Olympus", "Europe/Moscow ", "+03:00", "", "Europe/../Moscow", 3,
+      "europe/moscow", "ASIA/NICOSIA", "utc",
+    ];
     const { results, stored } = await attemptWrites(t, invalid.map((value) => [ZONE, value]));
     results.forEach((result, index) => {
       assert.equal(result.success, undefined, `value ${JSON.stringify(invalid[index])}`);
@@ -33,6 +37,18 @@ describe("Time zone indicator accepts only IANA zone names (WP-262 F12)", () => 
     assert.match(results[1].error, /Not an IANA time zone name/);
     assert.equal(results[2].success, true);
     assert.deepEqual(stored["1_1_profile"], { "02_Имя": "B", "03_Часовой пояс": "Europe/Berlin" });
+  });
+
+  it("accepts current link names the readers know, such as Europe/Kyiv and UTC", { timeout: 10000 }, async (t) => {
+    const names = ["Europe/Kyiv", "Asia/Kolkata", "UTC", "Etc/GMT-3"];
+    const { results } = await attemptWrites(t, names.map((name) => [ZONE, name]));
+    results.forEach((result, index) => assert.equal(result.success, true, names[index]));
+  });
+
+  it("refuses a write below the indicator", { timeout: 10000 }, async (t) => {
+    const { results, stored } = await attemptWrites(t, [[`${ZONE}.x`, "Asia/Nicosia"]]);
+    assert.match(results[0].error, /Not an IANA time zone name at 1_declarative\.1_1_profile\.03_Часовой пояс/);
+    assert.deepEqual(stored, {});
   });
 
   it("leaves other indicators unaffected", { timeout: 10000 }, async (t) => {

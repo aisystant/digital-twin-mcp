@@ -11,6 +11,7 @@ import { neon } from "@neondatabase/serverless";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { METAMODEL, getGroup, getIndicator } from "./metamodel-data.js";
 import { normalizePath, writeUserTwin } from "./twin-path.js";
+import { ZONE_NAMES } from "./zone-names.js";
 import { createPostgresStore, TwinStoreError, storeErrorResult } from "./twin-store.js";
 import { SERVER_VERSION, toolsFor } from "./tool-catalog.js";
 import { createActivityReader } from "./activity-reader.js";
@@ -327,11 +328,12 @@ function decodeStructuredString(value) {
 
 // Indicators with this format hold one IANA zone name; platform programs read local dates in it
 // (WP-262 F12). An invalid name would silently shift every local date, so the write is refused.
+// The Python readers (agent, bot) load zones case-exactly, while Intl ignores case, so the
+// name must be spelled exactly as in ZONE_NAMES and also be known to this runtime's Intl.
 const TIME_ZONE_FORMAT = "iana_timezone";
-const ZONE_NAME = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/;
 
 function isZoneName(value) {
-  if (typeof value !== "string" || !ZONE_NAME.test(value)) return false;
+  if (typeof value !== "string" || !ZONE_NAMES.has(value)) return false;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value });
     return true;
@@ -341,13 +343,17 @@ function isZoneName(value) {
 }
 
 // Path of the first time zone indicator the write would set to an invalid value, if any.
-// A write at a category or subgroup carries the indicator inside an object, so walk into it.
+// A write at a category or subgroup carries the indicator inside an object, so walk into it;
+// a write below the indicator (4+ segments) would turn the name into an object and is refused.
 function invalidZoneWrite(parts, value) {
+  if (parts.length > 3) {
+    return indicatorFormat(parts.slice(0, 3)) === TIME_ZONE_FORMAT ? parts.slice(0, 3).join(".") : undefined;
+  }
   if (parts.length === 3) {
     return indicatorFormat(parts) === TIME_ZONE_FORMAT && value !== null && !isZoneName(value)
       ? parts.join(".") : undefined;
   }
-  if (parts.length > 3 || value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
   for (const [key, nested] of Object.entries(value)) {
     const found = invalidZoneWrite([...parts, key], nested);
     if (found) return found;
