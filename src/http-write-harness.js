@@ -13,6 +13,14 @@ export async function writeAndRead(t, writes) {
 // Same, then reads each path back through read_digital_twin; returns { stored, read } where read
 // holds the raw response text (a string value is returned as-is, structures as JSON).
 export async function writeThenRead(t, writes, readPaths) {
+  const { results, stored, read } = await attemptWrites(t, writes, readPaths);
+  writes.forEach(([field], index) => assert.equal(results[index].success, true, `write of ${field}`));
+  return { stored, read };
+}
+
+// Sends each write and returns every parsed tool result, refused ones included, with what was
+// persisted and the read-backs.
+export async function attemptWrites(t, writes, readPaths = []) {
   t.mock.method(console, "log", () => {});
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const publicJwk = { ...await exportJWK(publicKey), kid: "synthetic", alg: "RS256", use: "sig" };
@@ -34,6 +42,7 @@ export async function writeThenRead(t, writes, readPaths) {
     });
   };
   const env = { ORY_URL: issuer, DATABASE_URL: "postgresql://synthetic@ep-test.example.invalid/test" };
+  const results = [];
   for (const [field, data] of writes) {
     const response = await worker.fetch(new Request("https://twin.example.invalid/mcp", {
       method: "POST",
@@ -44,7 +53,10 @@ export async function writeThenRead(t, writes, readPaths) {
       }),
     }), env);
     const body = await response.json();
-    assert.equal(JSON.parse(body.result.content[0].text).success, true, `write of ${field}`);
+    // A refused write comes back as a JSON-RPC error, not as a tool result.
+    results.push(body.result
+      ? JSON.parse(body.result.content[0].text)
+      : { error: body.error.message, code: body.error.data?.code });
   }
   const read = {};
   for (const path of readPaths) {
@@ -58,5 +70,5 @@ export async function writeThenRead(t, writes, readPaths) {
     }), env);
     read[path] = (await response.json()).result.content[0].text;
   }
-  return { stored: persisted["1_declarative"], read };
+  return { results, stored: persisted["1_declarative"], read };
 }
