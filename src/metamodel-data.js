@@ -13,7 +13,8 @@ export const METAMODEL = {
           "description": "",
           "indicators": {
             "01_Занятие": "# IND.1.1.1\n\n**Name:** Занятие\n**Name (EN):** Occupation\n**Type:** semantic\n**Format:** string\n\n## Flags\n- for_prompts: true\n- for_qualification: false\n- trainee_model: true\n",
-            "02_Имя": "# IND.1.1.2\n\n**Name:** Имя\n**Name (EN):** Name\n**Type:** semantic\n**Format:** string\n\n## Flags\n- for_prompts: true\n- for_qualification: false\n- trainee_model: true\n"
+            "02_Имя": "# IND.1.1.2\n\n**Name:** Имя\n**Name (EN):** Name\n**Type:** semantic\n**Format:** string\n\n## Flags\n- for_prompts: true\n- for_qualification: false\n- trainee_model: true\n",
+            "03_Часовой пояс": "# IND.1.1.3\n\n**Name:** Часовой пояс\n**Name (EN):** Time zone\n**Type:** structural\n**Format:** iana_timezone\n**Unit:** IANA time zone name (e.g. Asia/Nicosia)\n\nThe person's own time zone. Platform programs (the agent, day tools, the notification center)\nread local dates and times in this zone. The stored times of day in this category\n(daily report time, task delivery time and others) are clock times in this zone.\nUnset means unknown: readers fall back to Europe/Moscow and say so.\n\n## Flags\n- for_prompts: true\n- for_qualification: false\n- trainee_model: false\n"
           }
         },
         {
@@ -344,7 +345,8 @@ export const METAMODEL = {
       "description": "",
       "indicators": {
         "01_Занятие": "# IND.1.1.1\n\n**Name:** Занятие\n**Name (EN):** Occupation\n**Type:** semantic\n**Format:** string\n\n## Flags\n- for_prompts: true\n- for_qualification: false\n- trainee_model: true\n",
-        "02_Имя": "# IND.1.1.2\n\n**Name:** Имя\n**Name (EN):** Name\n**Type:** semantic\n**Format:** string\n\n## Flags\n- for_prompts: true\n- for_qualification: false\n- trainee_model: true\n"
+        "02_Имя": "# IND.1.1.2\n\n**Name:** Имя\n**Name (EN):** Name\n**Type:** semantic\n**Format:** string\n\n## Flags\n- for_prompts: true\n- for_qualification: false\n- trainee_model: true\n",
+        "03_Часовой пояс": "# IND.1.1.3\n\n**Name:** Часовой пояс\n**Name (EN):** Time zone\n**Type:** structural\n**Format:** iana_timezone\n**Unit:** IANA time zone name (e.g. Asia/Nicosia)\n\nThe person's own time zone. Platform programs (the agent, day tools, the notification center)\nread local dates and times in this zone. The stored times of day in this category\n(daily report time, task delivery time and others) are clock times in this zone.\nUnset means unknown: readers fall back to Europe/Moscow and say so.\n\n## Flags\n- for_prompts: true\n- for_qualification: false\n- trainee_model: false\n"
       }
     },
     {
