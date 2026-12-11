@@ -342,20 +342,44 @@ function isZoneName(value) {
   }
 }
 
-// Path of the first time zone indicator the write would set to an invalid value, if any.
+// Enum indicators whose Flags carry `strict_enum: true` accept only their listed values (WP-521 F23):
+// platform programs branch on them, so an unknown value must be refused, not stored and misread.
+// Other enum indicators keep accepting any text, as they always have.
+const STRICT_ENUM_FLAG = /^- strict_enum: true$/m;
+
+function strictEnumValues(content) {
+  if (!STRICT_ENUM_FLAG.test(content)) return undefined;
+  const listed = content.match(/## Enum Values\s*```json\s*(\[[^\]]*\])\s*```/);
+  if (!listed) throw new Error("strict_enum indicator without an Enum Values list");
+  return JSON.parse(listed[1]);
+}
+
+// How a write to the indicator at `parts` (category.subgroup.indicator) is checked, if at all:
+// { accepts(value), message }. Clearing the value (null) is always allowed.
+function indicatorCheck(parts) {
+  const format = indicatorFormat(parts);
+  if (format === TIME_ZONE_FORMAT) return { accepts: isZoneName, message: "Not an IANA time zone name" };
+  if (format !== "enum") return undefined;
+  const values = strictEnumValues(getIndicator(`${parts[0]}/${parts[1]}`, parts[2]));
+  if (!values) return undefined;
+  return { accepts: (value) => values.includes(value), message: `Not one of ${JSON.stringify(values)}` };
+}
+
+// The first checked indicator the write would set to an invalid value: { path, message }, if any.
 // A write at a category or subgroup carries the indicator inside an object, so walk into it;
-// a write below the indicator (4+ segments) would turn the name into an object and is refused.
-function invalidZoneWrite(parts, value) {
+// a write below a checked indicator (4+ segments) would turn its value into an object and is refused.
+function invalidIndicatorWrite(parts, value) {
   if (parts.length > 3) {
-    return indicatorFormat(parts.slice(0, 3)) === TIME_ZONE_FORMAT ? parts.slice(0, 3).join(".") : undefined;
+    const check = indicatorCheck(parts.slice(0, 3));
+    return check ? { path: parts.slice(0, 3).join("."), message: check.message } : undefined;
   }
   if (parts.length === 3) {
-    return indicatorFormat(parts) === TIME_ZONE_FORMAT && value !== null && !isZoneName(value)
-      ? parts.join(".") : undefined;
+    const check = indicatorCheck(parts);
+    return check && value !== null && !check.accepts(value) ? { path: parts.join("."), message: check.message } : undefined;
   }
   if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
   for (const [key, nested] of Object.entries(value)) {
-    const found = invalidZoneWrite([...parts, key], nested);
+    const found = invalidIndicatorWrite([...parts, key], nested);
     if (found) return found;
   }
   return undefined;
@@ -363,8 +387,8 @@ function invalidZoneWrite(parts, value) {
 
 async function writeDigitalTwin(env, pathArg, value, userId, expectedRevision) {
   const parts = typeof pathArg === "string" ? normalizePath(pathArg).split(".") : [];
-  const badZone = invalidZoneWrite(parts, decodeStructuredString(value));
-  if (badZone) return { error: `Not an IANA time zone name at ${badZone}`, code: "invalid_data" };
+  const invalid = invalidIndicatorWrite(parts, decodeStructuredString(value));
+  if (invalid) return { error: `${invalid.message} at ${invalid.path}`, code: "invalid_data" };
   const textOnly = typeof pathArg === "string" && keepsText(parts);
   const parsedValue = textOnly ? value : decodeStructuredString(value);
   const result = await writeUserTwin(pathArg, parsedValue, {
